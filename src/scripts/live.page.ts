@@ -2452,7 +2452,7 @@ function buildBreakdownRows(
     `;
     }).join('');
 
-    const buttonStyle = "background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;text-align:inherit;";
+        const buttonStyle = "background:none;border:0;color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer;padding:0;text-align:inherit;";
     const arrow = (sort: CaptainSort) => sort === "desc" ? " ▼" : sort === "asc" ? " ▲" : " ↕";
     const playerAriaSort = (sort: CaptainSort) => sort === "desc" ? "descending" : sort === "asc" ? "ascending" : "none";
 
