@@ -2453,7 +2453,7 @@ function buildBreakdownRows(
     }).join('');
 
     const buttonStyle = "background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;text-align:inherit;";
-    const arrow = (sort: CaptainSort) => sort === "desc" ? " ▼" : sort === "asc" ? " ▲" : "";
+    const arrow = (sort: CaptainSort) => sort === "desc" ? " ▼" : sort === "asc" ? " ▲" : " ↕";
     const playerAriaSort = (sort: CaptainSort) => sort === "desc" ? "descending" : sort === "asc" ? "ascending" : "none";
 
     return `
@@ -2463,7 +2463,7 @@ function buildBreakdownRows(
           <table class="data-table split-cap-table">
             <thead>
               <tr>
-                <th aria-sort="${captainSort === "manager" ? "ascending" : "none"}"><button type="button" data-cap-sort="captain-manager" style="${buttonStyle}">Manager</button></th>
+                <th aria-sort="${captainSort === "manager" ? "ascending" : "none"}"><button type="button" data-cap-sort="captain-manager" style="${buttonStyle}">Manager ↕</button></th>
                 <th aria-sort="${playerAriaSort(captainSort)}"><button type="button" data-cap-sort="captain-player" style="${buttonStyle}">Captain${arrow(captainSort)}</button></th>
               </tr>
             </thead>
@@ -2478,7 +2478,7 @@ function buildBreakdownRows(
           <table class="data-table split-cap-table">
             <thead>
               <tr>
-                <th aria-sort="${viceSort === "manager" ? "ascending" : "none"}"><button type="button" data-cap-sort="vice-manager" style="${buttonStyle}">Manager</button></th>
+                <th aria-sort="${viceSort === "manager" ? "ascending" : "none"}"><button type="button" data-cap-sort="vice-manager" style="${buttonStyle}">Manager ↕</button></th>
                 <th aria-sort="${playerAriaSort(viceSort)}"><button type="button" data-cap-sort="vice-player" style="${buttonStyle}">Vice-Captain${arrow(viceSort)}</button></th>
               </tr>
             </thead>
