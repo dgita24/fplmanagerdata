@@ -178,6 +178,9 @@ const managerDataCache = new Map<string, any>();
   const matchDetailContent = document.getElementById("match-detail-content");
 
   let captainsShowFavouritesOnly = false;
+  type CaptainSort = "manager" | "desc" | "asc";
+  let captainSort: CaptainSort = "manager";
+  let viceSort: CaptainSort = "manager";
 
   function renderCaptainsModal() {
     if (!captainsModalContent) return;
@@ -433,6 +436,32 @@ const managerDataCache = new Map<string, any>();
   captainsFavToggle?.addEventListener("click", () => {
     captainsShowFavouritesOnly = !captainsShowFavouritesOnly;
     updateCaptainsFavToggle();
+    renderCaptainsModal();
+  });
+
+  captainsModalContent?.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
+      "button[data-cap-sort]",
+    );
+    if (!button) return;
+
+    switch (button.dataset.capSort) {
+      case "captain-manager":
+        captainSort = "manager";
+        break;
+      case "captain-player":
+        captainSort = captainSort === "desc" ? "asc" : "desc";
+        break;
+      case "vice-manager":
+        viceSort = "manager";
+        break;
+      case "vice-player":
+        viceSort = viceSort === "desc" ? "asc" : "desc";
+        break;
+      default:
+        return;
+    }
+
     renderCaptainsModal();
   });
 
@@ -2364,17 +2393,41 @@ function buildBreakdownRows(
   function makeCaptainVcTable(data: any[]): string {
     if (!data || data.length === 0) return "<p class='status status--error'>No data available.</p>";
 
-    const sorted = [...data].sort((a, b) => a.managerName.localeCompare(b.managerName));
-
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
     const captainCounts = new Map<number, number>();
+    const viceCounts = new Map<number, number>();
+
     for (const manager of data) {
       if (manager.captainId) {
         captainCounts.set(manager.captainId, (captainCounts.get(manager.captainId) ?? 0) + 1);
       }
+      if (manager.vcId) {
+        viceCounts.set(manager.vcId, (viceCounts.get(manager.vcId) ?? 0) + 1);
+      }
     }
 
-    const captainRows = sorted.map(m => {
+    function sortRows(
+      idKey: "captainId" | "vcId",
+      nameKey: "captainName" | "vcName",
+      counts: Map<number, number>,
+      sort: CaptainSort,
+    ) {
+      return [...data].sort((a, b) => {
+        if (sort === "manager") return a.managerName.localeCompare(b.managerName);
+
+        if (!a[idKey] && b[idKey]) return 1;
+        if (a[idKey] && !b[idKey]) return -1;
+
+        const difference = (counts.get(a[idKey]) ?? 0) - (counts.get(b[idKey]) ?? 0);
+        if (difference) return sort === "desc" ? -difference : difference;
+
+        return (a[nameKey] || "").localeCompare(b[nameKey] || "")
+          || a.managerName.localeCompare(b.managerName);
+      });
+    }
+
+    const captainRows = sortRows("captainId", "captainName", captainCounts, captainSort).map(m => {
       const manager = esc(m.managerName);
       const captain = esc(m.captainName || '—');
       const tcBadge = m.isTripleCaptain
@@ -2388,27 +2441,30 @@ function buildBreakdownRows(
     `;
     }).join('');
 
-    const vcRows = sorted.map(m => {
+    const vcRows = sortRows("vcId", "vcName", viceCounts, viceSort).map(m => {
       const manager = esc(m.managerName);
       const vc = esc(m.vcName || '—');
       return `
       <tr>
         <td title="${manager}">${manager}</td>
-        <td title="${vc}">${vc}</td>
+        <td title="${vc}">${vc}${m.vcId ? ` (${viceCounts.get(m.vcId)})` : ''}</td>
       </tr>
     `;
     }).join('');
 
-    return `
+    const buttonStyle = "background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;text-align:inherit;";
+    const arrow = (sort: CaptainSort) => sort === "desc" ? " ▼" : sort === "asc" ? " ▲" : "";
+    const playerAriaSort = (sort: CaptainSort) => sort === "desc" ? "descending" : sort === "asc" ? "ascending" : "none";
 
+    return `
       <div class="cap-section">
         <h3 class="cap-section-heading">👑 Captains</h3>
         <div class="table-container">
           <table class="data-table split-cap-table">
             <thead>
               <tr>
-                <th>Manager</th>
-                <th>Captain</th>
+                <th aria-sort="${captainSort === "manager" ? "ascending" : "none"}"><button type="button" data-cap-sort="captain-manager" style="${buttonStyle}">Manager</button></th>
+                <th aria-sort="${playerAriaSort(captainSort)}"><button type="button" data-cap-sort="captain-player" style="${buttonStyle}">Captain${arrow(captainSort)}</button></th>
               </tr>
             </thead>
             <tbody>${captainRows}</tbody>
@@ -2422,8 +2478,8 @@ function buildBreakdownRows(
           <table class="data-table split-cap-table">
             <thead>
               <tr>
-                <th>Manager</th>
-                <th>Vice-Captain</th>
+                <th aria-sort="${viceSort === "manager" ? "ascending" : "none"}"><button type="button" data-cap-sort="vice-manager" style="${buttonStyle}">Manager</button></th>
+                <th aria-sort="${playerAriaSort(viceSort)}"><button type="button" data-cap-sort="vice-player" style="${buttonStyle}">Vice-Captain${arrow(viceSort)}</button></th>
               </tr>
             </thead>
             <tbody>${vcRows}</tbody>
