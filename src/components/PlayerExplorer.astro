@@ -27,6 +27,7 @@ const { inline = false } = Astro.props;
     <div>
       <div class="pe-header__title">📋 Player Explorer</div>
       <div class="pe-header__subtitle" id="pe-subtitle">Loading players…</div>
+      {inline && <div class="pe-header__subtitle" id="pe-transfer-freshness"></div>}
     </div>
     <div class="pe-header__right">
       <button type="button" id="pe-refresh-btn" class="pe-refresh" title="Refresh player data">🔄 Refresh</button>
@@ -129,7 +130,7 @@ const { inline = false } = Astro.props;
 
 <script>
   import "../styles/player-explorer.css";
-  import { getBootstrapData, clearBootstrapCache, computeProxyDEFCON, DEFCON_NOTE } from "../lib/fpl/bootstrapCache";
+  import { getBootstrapData, getBootstrapCacheAge, clearBootstrapCache, computeProxyDEFCON, DEFCON_NOTE } from "../lib/fpl/bootstrapCache";
   import type { BootstrapElement, BootstrapTeam, BootstrapStatic } from "../lib/fpl/bootstrapCache";
   import { fetchPlayerAggregates } from "../lib/supabasePlayerAggregates";
   import type { PlayerAggregate, VenueFilter } from "../lib/supabasePlayerAggregates";
@@ -138,6 +139,9 @@ const { inline = false } = Astro.props;
   // State
   // ----------------------------------------------------------------
   let bootstrapData: BootstrapStatic | null = null;
+  const TRANSFER_REFRESH_MS = 5 * 60 * 1000;
+  let bootstrapLoadVersion = 0;
+  let transferRefreshInProgress = false;
   let teamMap: Map<number, BootstrapTeam> = new Map();
   let filterPos = "";
   let filterTeam = "";
@@ -354,6 +358,9 @@ const { inline = false } = Astro.props;
   if (isInline) {
     // Inline mode: load immediately, no modal open/close behaviour
     loadBootstrap();
+    window.setInterval(() => {
+      void refreshTransferData();
+    }, 30_000);
 
     // Wire up venue filter buttons
     document.querySelectorAll<HTMLButtonElement>(".pe-agg-btn[data-venue]").forEach(btn => {
@@ -458,12 +465,63 @@ const { inline = false } = Astro.props;
   // ----------------------------------------------------------------
   // Bootstrap loading
   // ----------------------------------------------------------------
+  function setTransferFreshness(failed = false) {
+    const el = document.getElementById("pe-transfer-freshness");
+    if (!el) return;
+
+    const age = getBootstrapCacheAge();
+    const checked = age === null
+      ? "Transfer data check time unavailable"
+      : `Transfer data checked at ${new Date(Date.now() - age).toLocaleTimeString()}`;
+
+    el.textContent = failed
+      ? `${checked} · Refresh failed; values may be stale`
+      : checked;
+  }
+
+  async function refreshTransferData() {
+    if (
+      !isInline ||
+      document.hidden ||
+      !bootstrapData ||
+      sbAggLoading ||
+      transferRefreshInProgress
+    ) return;
+
+    const age = getBootstrapCacheAge();
+    if (age !== null && age < TRANSFER_REFRESH_MS) return;
+
+    transferRefreshInProgress = true;
+    const version = bootstrapLoadVersion;
+
+    try {
+      const data = await getBootstrapData(TRANSFER_REFRESH_MS);
+      if (version !== bootstrapLoadVersion) return;
+
+      bootstrapData = data;
+      teamMap = new Map(data.teams.map(t => [t.id, t]));
+      setTransferFreshness();
+      render();
+    } catch (error) {
+      if (version !== bootstrapLoadVersion) return;
+      console.error("[PlayerExplorer] Transfer data refresh failed:", error);
+      setTransferFreshness(true);
+    } finally {
+      transferRefreshInProgress = false;
+    }
+  }
+
   async function loadBootstrap(force = false) {
+    bootstrapLoadVersion++;
     statusEl.textContent = "Loading players…";
     body.innerHTML = '<div class="pe-status" id="pe-status">Loading…</div>';
     try {
-      bootstrapData = await getBootstrapData(6 * 60 * 60 * 1000, force);
+      bootstrapData = await getBootstrapData(
+        isInline ? TRANSFER_REFRESH_MS : 6 * 60 * 60 * 1000,
+        force
+      );
       teamMap = new Map(bootstrapData.teams.map(t => [t.id, t]));
+      if (isInline) setTransferFreshness();
       populateTeamFilter();
       if (isInline) {
         // Inline /players mode: load Supabase aggregated stats (calls render when done)
@@ -646,6 +704,10 @@ const { inline = false } = Astro.props;
         fn: (el: BootstrapElement) => agg(el.id)?.own_goals ?? 0, numeric: true },
       { key: "agg_sel",   label: "Sel%", title: "Selected by % of FPL managers",
         fn: (el: BootstrapElement) => el.selected_by_percent, numeric: true },
+      { key: "transfers_in_event", label: "GWIn",
+        title: "Transfers in during the current FPL transfer round", numeric: true },
+      { key: "transfers_out_event", label: "GWOut",
+        title: "Transfers out during the current FPL transfer round", numeric: true },
     ];
   }
 
