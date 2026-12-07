@@ -120,6 +120,16 @@ export async function GET(ctx: any) {
     return markProxy(await fetcher());
   }
 
+  if (fplPath.toLowerCase().trim() === 'bootstrap-static') {
+    const res = await getOrSet(
+      'fpl:bootstrap-static:current',
+      300,
+      fetcher,
+      env
+    );
+    return markProxy(res);
+  }
+
   // Determine the current GW and season dynamically before using the cache.
   let currentGW: number | null = null;
   let seasonKey: string | null = null;
