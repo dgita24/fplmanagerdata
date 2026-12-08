@@ -677,6 +677,8 @@ const { inline = false } = Astro.props;
       { key: "agg_dc", label: "DC", title: "DEFCON points in selected GW window",
         fn: (el: BootstrapElement) => agg(el.id)?.defcon_points ?? 0, numeric: true,
         highlight: (el: BootstrapElement) => (agg(el.id)?.defcon_points ?? 0) > 0 },
+      { key: "agg_bon", label: "Bon", title: "Bonus points",
+        fn: (el: BootstrapElement) => agg(el.id)?.bonus ?? 0, numeric: true },
       { key: "agg_xg", label: "xG", title: "Expected goals",
         fn: (el: BootstrapElement) => agg(el.id)?.expected_goals ?? 0, numeric: true },
       { key: "agg_xa", label: "xA", title: "Expected assists",
@@ -690,8 +692,6 @@ const { inline = false } = Astro.props;
         fn: (el: BootstrapElement) => agg(el.id)?.goals_conceded ?? 0, numeric: true },
       { key: "agg_xgc", label: "xGC", title: "Expected goals conceded",
         fn: (el: BootstrapElement) => agg(el.id)?.expected_goals_conceded ?? 0, numeric: true },
-      { key: "agg_bon", label: "Bon", title: "Bonus points",
-        fn: (el: BootstrapElement) => agg(el.id)?.bonus ?? 0, numeric: true },
 
       { key: "agg_sel", label: "Sel%", title: "Selected by % of FPL managers",
         fn: (el: BootstrapElement) => el.selected_by_percent, numeric: true },
