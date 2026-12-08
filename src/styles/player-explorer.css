@@ -633,3 +633,36 @@
   width: auto;
   min-width: 100%;
 }
+
+/* The extra scrollbar is only shown on the desktop Players page. */
+.pe-scroll-row {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  #player-explorer-sheet.pe-inline .pe-scroll-row {
+    display: table-row;
+  }
+
+  #player-explorer-sheet.pe-inline .pe-table th.pe-scroll-cell {
+    padding: 0;
+    border: 0;
+    cursor: default;
+  }
+
+  #player-explorer-sheet.pe-inline .pe-top-scroll {
+    position: sticky;
+    left: 0;
+    height: 18px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  #player-explorer-sheet.pe-inline .pe-top-scroll-inner {
+    height: 1px;
+  }
+
+  #player-explorer-sheet.pe-inline .pe-top-scroll::-webkit-scrollbar {
+    height: 14px;
+  }
+}
