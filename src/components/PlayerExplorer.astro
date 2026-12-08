@@ -735,7 +735,27 @@ const { inline = false } = Astro.props;
     return `<td>${val}</td>`;
   }
 
-  function render() {
+  function updateTopScrollbar() {
+    const topScroll = body.querySelector<HTMLElement>(".pe-top-scroll");
+    const inner = body.querySelector<HTMLElement>(".pe-top-scroll-inner");
+    if (!topScroll || !inner || topScroll.getClientRects().length === 0) return;
+
+    topScroll.style.width = `${body.clientWidth}px`;
+    inner.style.width = "0px";
+    inner.style.width = `${body.scrollWidth}px`;
+    topScroll.scrollLeft = body.scrollLeft;
+  }
+
+  if (isInline) {
+    body.addEventListener("scroll", () => {
+      const topScroll = body.querySelector<HTMLElement>(".pe-top-scroll");
+      if (topScroll) topScroll.scrollLeft = body.scrollLeft;
+    });
+
+    new ResizeObserver(updateTopScrollbar).observe(body);
+  }  
+
+function render() {
     if (!bootstrapData) return;
 
     let cols: ColDef[];
@@ -796,7 +816,14 @@ const { inline = false } = Astro.props;
     const thead = `<thead><tr>
       <th data-col="name" title="Player">Player</th>
       ${cols.map(c => `<th data-col="${c.key}" title="${c.title ?? c.label}" class="${sortCol === c.key ? (sortDir === "desc" ? "sort-desc" : "sort-asc") : ""}">${c.label}</th>`).join("")}
-    </tr></thead>`;
+    </tr>${isInline ? `
+      <tr class="pe-scroll-row">
+        <th class="pe-scroll-cell" colspan="${cols.length + 1}" role="presentation">
+          <div class="pe-top-scroll" tabindex="0" role="region" aria-label="Scroll player table horizontally">
+            <div class="pe-top-scroll-inner"></div>
+          </div>
+        </th>
+      </tr>` : ""}</thead>`;
 
     const rows = players.map(el => {
       const team = teamMap.get(el.team);
@@ -816,7 +843,15 @@ const { inline = false } = Astro.props;
       ? `<div class="pe-agg-error">⚠️ Could not load GW stats from Supabase. Stats unavailable.</div>`
       : "";
 
+    const previousScrollLeft = body.scrollLeft;
     body.innerHTML = `${errorNote}<div class="pe-table-wrapper"><table class="pe-table">${thead}<tbody>${rows}</tbody></table></div>${note}`;
+
+    body.scrollLeft = previousScrollLeft;
+    const topScroll = body.querySelector<HTMLElement>(".pe-top-scroll");
+    topScroll?.addEventListener("scroll", () => {
+      body.scrollLeft = topScroll.scrollLeft;
+    });
+    updateTopScrollbar();
 
     // Sort header click
     body.querySelectorAll<HTMLElement>(".pe-table th[data-col]").forEach(th => {
