@@ -1480,8 +1480,56 @@ describe('computeSpeculativeLtpSubs – blank-GW autosub LtP fix', () => {
     ];
     const allFixtures = makeNsFixtures([10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]);
 
-    // 0%-chance DEF at position 4 is speculative non-playing → bench DEF sub (+1).
-    expect(computeSpeculativeLtpSubs(team, 'None', allFixtures)).toBe(1);
+    // Remove the 0%-chance starter and add the bench DEF: net adjustment 0.
+    expect(computeSpeculativeLtpSubs(team, 'None', allFixtures)).toBe(0);
+  });
+
+    it('does not double-count a 0%-chance goalkeeper and their replacement', () => {
+    const positions = [
+      'GK', 'DEF', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'MID',
+      'FWD', 'FWD', 'FWD', 'GK', 'DEF', 'DEF', 'MID',
+    ] as const;
+
+    const team = positions.map((playingPosition, i) => makeTeamPick({
+      playerId: i + 1,
+      position: i + 1,
+      playingPosition,
+      teamId: i + 1,
+      minutes: 0,
+      status: 'NS',
+      multiplier: i === 8 ? 2 : i < 11 ? 1 : 0,
+      is_captain: i === 8,
+      is_vice_captain: i === 9,
+      chanceOfPlayingThisRound: i === 0 ? 0 : null,
+    }));
+    const fixtures = makeNsFixtures(positions.map((_, i) => i + 1));
+
+    const totalLtp = (picks: typeof team, chip = 'None') =>
+      picks.reduce(
+        (sum, p) => sum + computePlayerLtpContribution(
+          p.teamId, p.minutes, p.multiplier, fixtures
+        ),
+        0
+      ) + computeSpeculativeLtpSubs(picks, chip, fixtures);
+
+    expect(totalLtp(team)).toBe(12);
+
+    const noBenchFixture = team.map((p, i) =>
+      i === 11 ? { ...p, teamId: 1000 } : p
+    );
+    expect(totalLtp(noBenchFixture)).toBe(11);
+
+    const captainUnavailable = team.map((p, i) => ({
+      ...p,
+      chanceOfPlayingThisRound: i === 8 ? 0 : undefined,
+    }));
+    expect(totalLtp(captainUnavailable)).toBe(12);
+
+    const benchBoost = team.map((p, i) => ({
+      ...p,
+      multiplier: i === 8 ? 2 : 1,
+    }));
+    expect(totalLtp(benchBoost, 'BB')).toBe(16);
   });
 
   it('0%-chance starter fallback: if player gets minutes (>0) speculation is withdrawn', () => {
