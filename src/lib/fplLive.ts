@@ -572,7 +572,7 @@ export function computeSpeculativeLtpSubs(
   const isZeroChanceNonPlaying = (p: any): boolean =>
     p.chanceOfPlayingThisRound === 0 && (p.minutes ?? 0) === 0;
 
-  let adjustment = -ltpSorted.reduce((sum, p) => {
+  let adjustment = 0 - ltpSorted.reduce((sum, p) => {
     if (!isZeroChanceNonPlaying(p)) return sum;
     return sum + computePlayerLtpContribution(
       p.teamId, p.minutes, p.multiplier ?? 0, fixturesCache
