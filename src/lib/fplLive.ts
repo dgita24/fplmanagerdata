@@ -513,7 +513,7 @@ export function applyAutoSubsAndMultipliers(teamPicks: any[], chipCode: string) 
  *                      later registers minutes > 0).
  * @param chipCode    - Active chip ("BB", "TC", "WC", "FH", or "None").
  * @param fixturesCache - GW fixtures (used to detect blank-GW teams).
- * @returns The number of speculative subs to add to the base LtP sum.
+ * @returns The net speculative adjustment to add to the base LtP sum.
  */
 export function computeSpeculativeLtpSubs(
   finalTeam: any[],
@@ -569,7 +569,30 @@ export function computeSpeculativeLtpSubs(
       (p.autoSubStatus === 'OUT' || isSpeculativeNonPlaying(p))
   );
 
-  let adjustment = 0;
+  const isZeroChanceNonPlaying = (p: any): boolean =>
+    p.chanceOfPlayingThisRound === 0 && (p.minutes ?? 0) === 0;
+
+  let adjustment = 0 - ltpSorted.reduce((sum, p) => {
+    if (!isZeroChanceNonPlaying(p)) return sum;
+    return sum + computePlayerLtpContribution(
+      p.teamId, p.minutes, p.multiplier ?? 0, fixturesCache
+    );
+  }, 0);
+
+  const speculativeCaptain = ltpSorted.find(p =>
+    p.is_captain && (p.multiplier ?? 0) > 1 && isZeroChanceNonPlaying(p)
+  );
+  const viceCaptain = ltpSorted.find(p =>
+    p.is_vice_captain && p.playerId !== speculativeCaptain?.playerId &&
+    (p.multiplier ?? 0) > 0 && !isSpeculativeNonPlaying(p)
+  );
+
+  if (speculativeCaptain && viceCaptain) {
+    adjustment += computePlayerLtpContribution(
+      viceCaptain.teamId, viceCaptain.minutes,
+      speculativeCaptain.multiplier - 1, fixturesCache
+    );
+  }
 
   // Speculative GK sub: blank-GW or confirmed-DNP GK starter with no active replacement.
   if (gkStarterDnp && !gkActive) {
