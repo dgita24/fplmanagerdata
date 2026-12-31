@@ -2483,6 +2483,7 @@ import Nav from "../components/Nav.astro";
     }
 
     const current = manager.historyData.current ?? [];
+    const currentOverallRank = Number(manager.summaryData?.summary_overall_rank);
     
     // Early return if no history data
     if (current.length === 0) {
@@ -2493,6 +2494,11 @@ import Nav from "../components/Nav.astro";
     
     // Filter and sort by gameweek (event) in DESCENDING order (latest at top), filter out invalid/0 values
     const validHistory = current
+      .map((row: HistoryRow) =>
+        row.event === latestGW && Number.isFinite(currentOverallRank) && currentOverallRank > 0
+          ? { ...row, overall_rank: currentOverallRank }
+          : row
+      )
       .filter((row: HistoryRow) => typeof row.event === 'number' && row.overall_rank > 0)
       .sort((a: HistoryRow, b: HistoryRow) => b.event - a.event);
 
